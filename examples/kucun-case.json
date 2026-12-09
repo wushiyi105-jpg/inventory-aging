@@ -1,0 +1,46 @@
+{
+  "case_id": "kucun-synthetic-001",
+  "title": "库存呆滞",
+  "context": "合成输入，仅用于建仓与契约测试；正式任务须替换为真实授权数据并标注来源版本。",
+  "facts": {
+    "synthetic": true,
+    "scenario": "合成样例：库存呆滞；仅用于建仓与契约测试，不代表真实业务记录",
+    "bom_lines": [
+      {
+        "part": "SYN-PART-001",
+        "qty": 2,
+        "unit_cost": 18.5
+      }
+    ],
+    "supplier_records": [
+      {
+        "supplier": "合成供应商",
+        "score": 82
+      }
+    ],
+    "spc": [
+      {
+        "sample": 1,
+        "value": 10.2,
+        "limit": 11.0
+      }
+    ],
+    "inventory": [
+      {
+        "sku": "SYN-SKU-002",
+        "age_days": 190,
+        "qty": 40
+      }
+    ]
+  },
+  "sources": [
+    {
+      "name": "库存呆滞合成样例",
+      "version": "2026-12-10",
+      "note": "synthetic fixture"
+    }
+  ],
+  "user_preferences": [
+    "待阶段 B 由用户输入补充"
+  ]
+}
