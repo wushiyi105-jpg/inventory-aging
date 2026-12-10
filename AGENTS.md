@@ -1,6 +1,6 @@
 # AGENTS.md
 
-本仓属于 `next40-20261210`，任务 ID `next40-32-kucun-20261210`。
+本仓属于 `next40-20261210`，任务 ID `next40-32-inventory-aging-20261210`。
 
 ## 必读
 
@@ -10,8 +10,8 @@
 
 ## 工程入口
 
-- CLI：`python -m kucun intake --input examples/kucun-case.json`
-- Web：`uvicorn kucun.iface.web:app`
+- CLI：`python -m inventory_aging intake --input examples/inventory-aging-case.json`
+- Web：`uvicorn inventory_aging.iface.web:app`
 - 测试：`pytest -q`
 - 静态检查：`ruff check .`
 

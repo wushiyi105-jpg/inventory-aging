@@ -1,4 +1,4 @@
-"""Typer command line for kucun."""
+"""Typer command line for inventory_aging."""
 from __future__ import annotations
 
 import json
@@ -8,8 +8,8 @@ from typing import Annotated
 import typer
 from rich.console import Console
 
-from kucun import __version__
-from kucun.domain.engine import CaseValidationError, build_draft, load_case
+from inventory_aging import __version__
+from inventory_aging.domain.engine import CaseValidationError, build_draft, load_case
 
 app = typer.Typer(help="库存呆滞：库存健康度诊断")
 console = Console()
@@ -36,8 +36,8 @@ def intake(
 @app.command()
 def doctor() -> None:
     """Report package and sample availability."""
-    sample = Path(__file__).resolve().parents[2] / "examples" / "kucun-case.json"
-    console.print(f"package=kucun version={__version__}")
+    sample = Path(__file__).resolve().parents[2] / "examples" / "inventory-aging-case.json"
+    console.print(f"package=inventory_aging version={__version__}")
     console.print(f"sample={'ok' if sample.exists() else 'missing'} path={sample}")
     if not sample.exists():
         raise typer.Exit(1)

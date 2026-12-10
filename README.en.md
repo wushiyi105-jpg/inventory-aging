@@ -20,8 +20,8 @@ The model performs semantic judgement, evidence selection, attribution, routing,
 python -m venv .venv
 . .venv/bin/activate
 pip install -e ".[dev]"
-python -m kucun intake --input examples/kucun-case.json --out draft.json
-uvicorn kucun.iface.web:app --reload
+python -m inventory_aging intake --input examples/inventory-aging-case.json --out draft.json
+uvicorn inventory_aging.iface.web:app --reload
 ```
 
 ## Author

@@ -1,4 +1,4 @@
-"""Stage-A contract tests for kucun."""
+"""Stage-A contract tests for inventory_aging."""
 from __future__ import annotations
 
 import json
@@ -8,12 +8,12 @@ from typing import Any
 from fastapi.testclient import TestClient
 from typer.testing import CliRunner
 
-from kucun.domain.engine import CaseValidationError, build_draft, canonical_digest
-from kucun.iface.cli import app
-from kucun.iface.web import app as web_app
+from inventory_aging.domain.engine import CaseValidationError, build_draft, canonical_digest
+from inventory_aging.iface.cli import app
+from inventory_aging.iface.web import app as web_app
 
 ROOT = Path(__file__).resolve().parents[1]
-SAMPLE_PATH = ROOT / "examples" / "kucun-case.json"
+SAMPLE_PATH = ROOT / "examples" / "inventory-aging-case.json"
 runner = CliRunner()
 client = TestClient(web_app)
 
@@ -24,7 +24,7 @@ def sample() -> dict[str, Any]:
 
 def test_sample_is_synthetic_and_complete() -> None:
     case = sample()
-    assert case["case_id"] == "kucun-synthetic-001"
+    assert case["case_id"] == "inventory-aging-synthetic-001"
     assert case["facts"]["synthetic"] is True
     assert case["sources"]
 

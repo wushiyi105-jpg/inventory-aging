@@ -3,7 +3,7 @@ requires = ["hatchling>=1.25"]
 build-backend = "hatchling.build"
 
 [project]
-name = "kucun"
+name = "inventory_aging"
 version = "0.1.0"
 description = "库存呆滞：库存健康度诊断"
 readme = "README.md"
@@ -26,10 +26,10 @@ dev = [
 ]
 
 [project.scripts]
-kucun = "kucun.iface.cli:app"
+inventory_aging = "inventory_aging.iface.cli:app"
 
 [tool.hatch.build.targets.wheel]
-packages = ["kucun"]
+packages = ["inventory_aging"]
 
 [tool.ruff]
 line-length = 100
@@ -39,4 +39,4 @@ target-version = "py310"
 select = ["E", "F", "I", "UP", "B"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["kucun"]
+known-first-party = ["inventory_aging"]
