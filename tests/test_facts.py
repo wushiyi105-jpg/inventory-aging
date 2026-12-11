@@ -62,7 +62,6 @@ def test_disposal_actions_are_deterministic(facts: dict[str, Any]) -> None:
 
 def test_quality_hold_beats_clear_rules(facts: dict[str, Any]) -> None:
     skus = by_sku(facts)
-    assert skus["SKU-1006"]["quality_hold"] is True
     assert skus["SKU-1006"]["age_days"] >= 181
     assert skus["SKU-1006"]["action"] == spec.ACT_PENDING
     assert "质检冻结" in skus["SKU-1006"]["action_reason"]

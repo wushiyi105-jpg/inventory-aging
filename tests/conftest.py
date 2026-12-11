@@ -1,6 +1,7 @@
 """Shared fixtures for the inventory aging test suite."""
 from __future__ import annotations
 
+import copy
 import json
 from collections.abc import Iterator
 from pathlib import Path
@@ -19,13 +20,19 @@ CASE_PATH = REPO / "examples" / "inventory-aging-case.json"
 
 
 @pytest.fixture(scope="session")
-def case() -> dict[str, Any]:
+def sample_case() -> dict[str, Any]:
     return json.loads(CASE_PATH.read_text(encoding="utf-8"))
 
 
+@pytest.fixture()
+def case(sample_case: dict[str, Any]) -> dict[str, Any]:
+    # Each negative test mutates the payload, so hand out an isolated copy.
+    return copy.deepcopy(sample_case)
+
+
 @pytest.fixture(scope="session")
-def facts(case: dict[str, Any]) -> dict[str, Any]:
-    return build_facts(case)
+def facts(sample_case: dict[str, Any]) -> dict[str, Any]:
+    return build_facts(sample_case)
 
 
 @pytest.fixture()
