@@ -1,46 +1,178 @@
 {
   "case_id": "inventory-aging-synthetic-001",
-  "title": "库存呆滞",
-  "context": "合成输入，仅用于建仓与契约测试；正式任务须替换为真实授权数据并标注来源版本。",
+  "title": "库存呆滞处置建议",
+  "context": "合成输入，仅用于建仓与运行验证；正式任务须替换为真实授权库存数据并标注来源版本。",
   "facts": {
     "synthetic": true,
-    "scenario": "合成样例：库存呆滞；仅用于建仓与契约测试，不代表真实业务记录",
-    "bom_lines": [
+    "as_of": "2026-11-30",
+    "company": {
+      "name": "合成家居智造集团",
+      "network": "华南-华中成品与备件仓网",
+      "focus": "五金件、橡胶件与电机件"
+    },
+    "policy": {
+      "version": "IA-POL-2026.4",
+      "window": "2026-11-01~2026-11-30"
+    },
+    "warehouses": [
+      {"warehouse_id": "WH-SZ", "name": "深圳中心仓", "capacity_used": 0.93},
+      {"warehouse_id": "WH-WH", "name": "武汉分仓", "capacity_used": 0.78},
+      {"warehouse_id": "WH-CD", "name": "成都分仓", "capacity_used": 0.71},
+      {"warehouse_id": "WH-XA", "name": "西安前置仓", "capacity_used": 0.88},
+      {"warehouse_id": "WH-SY", "name": "沈阳备件仓", "capacity_used": 0.64}
+    ],
+    "skus": [
       {
-        "part": "SYN-PART-001",
-        "qty": 2,
-        "unit_cost": 18.5
+        "sku_id": "SKU-1001",
+        "name": "不锈钢法兰 DN50",
+        "category": "五金件",
+        "warehouse_id": "WH-SZ",
+        "on_hand": 1200,
+        "unit_cost": 18.0,
+        "age_days": 420,
+        "monthly_demand": 40,
+        "shelf_life_days": 1080,
+        "quality_hold": false,
+        "custom_only": false,
+        "seasonal_closed": false,
+        "min_stock": 80
+      },
+      {
+        "sku_id": "SKU-1002",
+        "name": "密封圈 NBR-70",
+        "category": "橡胶件",
+        "warehouse_id": "WH-SZ",
+        "on_hand": 8000,
+        "unit_cost": 2.4,
+        "age_days": 280,
+        "monthly_demand": 300,
+        "shelf_life_days": 300,
+        "quality_hold": false,
+        "custom_only": false,
+        "seasonal_closed": false,
+        "min_stock": 500
+      },
+      {
+        "sku_id": "SKU-1003",
+        "name": "电机端盖 380V",
+        "category": "电机件",
+        "warehouse_id": "WH-WH",
+        "on_hand": 300,
+        "unit_cost": 62.0,
+        "age_days": 200,
+        "monthly_demand": 20,
+        "shelf_life_days": 1800,
+        "quality_hold": false,
+        "custom_only": false,
+        "seasonal_closed": false,
+        "min_stock": 40
+      },
+      {
+        "sku_id": "SKU-1004",
+        "name": "变频器外壳",
+        "category": "钣金件",
+        "warehouse_id": "WH-SZ",
+        "on_hand": 1500,
+        "unit_cost": 26.0,
+        "age_days": 150,
+        "monthly_demand": 150,
+        "shelf_life_days": 1440,
+        "quality_hold": false,
+        "custom_only": false,
+        "seasonal_closed": true,
+        "min_stock": 200
+      },
+      {
+        "sku_id": "SKU-1005",
+        "name": "触摸屏 7 寸",
+        "category": "电子件",
+        "warehouse_id": "WH-CD",
+        "on_hand": 260,
+        "unit_cost": 210.0,
+        "age_days": 120,
+        "monthly_demand": 30,
+        "shelf_life_days": 1080,
+        "quality_hold": false,
+        "custom_only": false,
+        "seasonal_closed": false,
+        "min_stock": 30
+      },
+      {
+        "sku_id": "SKU-1006",
+        "name": "定制线束 A 型",
+        "category": "线束件",
+        "warehouse_id": "WH-XA",
+        "on_hand": 480,
+        "unit_cost": 45.0,
+        "age_days": 240,
+        "monthly_demand": 40,
+        "shelf_life_days": 900,
+        "quality_hold": true,
+        "custom_only": false,
+        "seasonal_closed": false,
+        "min_stock": 60
+      },
+      {
+        "sku_id": "SKU-1007",
+        "name": "传感器支架",
+        "category": "注塑件",
+        "warehouse_id": "WH-XA",
+        "on_hand": 640,
+        "unit_cost": 9.5,
+        "age_days": 240,
+        "monthly_demand": 20,
+        "shelf_life_days": 1095,
+        "quality_hold": false,
+        "custom_only": true,
+        "seasonal_closed": false,
+        "min_stock": 80
+      },
+      {
+        "sku_id": "SKU-1008",
+        "name": "深沟球轴承 6204",
+        "category": "轴承件",
+        "warehouse_id": "WH-SY",
+        "on_hand": 400,
+        "unit_cost": 32.0,
+        "age_days": 45,
+        "monthly_demand": 200,
+        "shelf_life_days": 1800,
+        "quality_hold": false,
+        "custom_only": false,
+        "seasonal_closed": false,
+        "min_stock": 150
       }
     ],
-    "supplier_records": [
+    "transfer_options": [
       {
-        "supplier": "合成供应商",
-        "score": 82
-      }
-    ],
-    "spc": [
+        "sku_id": "SKU-1003",
+        "to_warehouse_id": "WH-CD",
+        "monthly_demand": 120,
+        "unit_transfer_cost": 1.5,
+        "accepts_within_days": 7
+      },
       {
-        "sample": 1,
-        "value": 10.2,
-        "limit": 11.0
-      }
-    ],
-    "inventory": [
-      {
-        "sku": "SYN-SKU-002",
-        "age_days": 190,
-        "qty": 40
+        "sku_id": "SKU-1004",
+        "to_warehouse_id": "WH-WH",
+        "monthly_demand": 30,
+        "unit_transfer_cost": 2.2,
+        "accepts_within_days": 10
       }
     ]
   },
   "sources": [
     {
-      "name": "库存呆滞合成样例",
-      "version": "2026-12-10",
+      "name": "库存呆滞合成台账",
+      "version": "2026-11-30",
       "note": "synthetic fixture"
+    },
+    {
+      "name": "库存处置口径 IA-POL-2026.4",
+      "version": "2026-11-01",
+      "note": "synthetic policy"
     }
   ],
   "user_preferences": [
-    "待阶段 B 由用户输入补充"
+    "处置建议按优先执行与跟进两档排列，所有动作须可回溯到台账行"
   ]
 }

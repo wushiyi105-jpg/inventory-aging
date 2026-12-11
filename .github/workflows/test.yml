@@ -15,18 +15,199 @@ jobs:
       matrix:
         python-version: ["3.10", "3.12"]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
+
       - name: Install
         run: |
           python -m pip install --upgrade pip
           pip install -e ".[dev]"
+
       - name: Lint
         run: ruff check .
+
+      - name: Compile
+        run: python -m compileall -q inventory_aging tests scripts
+
       - name: Test
         run: pytest -q --junitxml=junit.xml
+
+      - name: Synthetic evidence
+        run: |
+          mkdir -p build
+          INVENTORY_AGING_SYNTHETIC_EVIDENCE=build/synthetic-http-evidence.json \
+            python scripts/synthetic_evidence.py
+
+      - name: Verify facts
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          from inventory_aging.domain.facts import build_facts
+
+          case = json.loads(Path("examples/inventory-aging-case.json").read_text("utf-8"))
+          facts = build_facts(case)
+          counts = facts["counts"]
+          assert counts["skus"] == 8, counts
+          assert counts["items"] == 7, counts
+          assert counts["healthy"] == 1, counts
+          assert counts["warehouses"] == 5, counts
+          assert counts["blocking"] == 4, counts
+          assert counts["watch"] == 3, counts
+          assert counts["clear"] == 2, counts
+          assert counts["transfer"] == 1, counts
+          assert counts["stop"] == 2, counts
+          assert counts["pending"] == 2, counts
+          assert counts["parts"] == 4 and counts["rules"] == 4, counts
+          assert facts["totals"]["qty"] == 12780
+          assert facts["totals"]["inventory_value"] == 193480.0
+          assert facts["totals"]["problem_capital"] == 180680.0
+          assert abs(facts["totals"]["score"] - 405.4597) < 0.001
+          assert facts["anchors"]["aged_text"] == "呆滞 SKU 7 个"
+          assert facts["anchors"]["value_text"] == "占用资金 180680.00 元"
+          assert facts["anchors"]["share_text"] == "占库存账面 93.4%"
+          assert facts["anchors"]["warehouse_text"] == "涉及 4 个仓"
+          assert facts["anchors"]["clear_text"] == "清仓 2 项"
+          assert facts["blocking_ids"] == ["CL-01", "CL-02", "PD-01", "PD-02"]
+          skus = {sku["sku_id"]: sku for sku in facts["skus"]}
+          assert skus["SKU-1003"]["action"] == "TRANSFER"
+          assert skus["SKU-1003"]["action_qty"] == 220
+          assert skus["SKU-1004"]["action"] == "STOP"
+          assert skus["SKU-1004"]["action_qty"] == 900
+          assert skus["SKU-1006"]["action"] == "PENDING"
+          assert skus["SKU-1008"]["action"] == "KEEP"
+          print("facts ok", counts)
+          PY
+
+      - name: Verify determinism
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          from inventory_aging.domain.engine import canonical_digest
+          from inventory_aging.domain.facts import build_facts
+
+          case = json.loads(Path("examples/inventory-aging-case.json").read_text("utf-8"))
+          first = build_facts(case)
+          second = build_facts(case)
+          assert canonical_digest(case) == canonical_digest(case)
+          assert first["totals"] == second["totals"]
+          assert first["item_ids"] == second["item_ids"]
+          assert first["blocking_ids"] == second["blocking_ids"]
+          assert first["composition"] == second["composition"]
+          owned = sum(part["amount"] for part in first["composition"])
+          assert abs(owned - first["totals"]["score"]) < 0.01
+          print("determinism ok", first["anchors"]["share_text"])
+          PY
+
+      - name: Verify gates
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          from inventory_aging.domain.facts import build_facts
+          from inventory_aging.domain.gate import check_output
+          from tests.fixture_model import build_output
+
+          case = json.loads(Path("examples/inventory-aging-case.json").read_text("utf-8"))
+          facts = build_facts(case)
+          gate = check_output(build_output(facts), facts)
+          assert gate["passed"] is True, gate["messages"]
+          assert gate["checks_count"] == 20, gate["checks_count"]
+          assert gate["failed"] == []
+          print("gates ok", gate["checks_count"])
+          PY
+
+      - name: Verify sheet structure
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          from inventory_aging.domain.engine import assemble
+          from inventory_aging.domain.facts import build_facts
+          from inventory_aging.domain.gate import check_output
+          from tests.fixture_model import build_output
+
+          case = json.loads(Path("examples/inventory-aging-case.json").read_text("utf-8"))
+          facts = build_facts(case)
+          output = build_output(facts)
+          gate = check_output(output, facts)
+          record = assemble(case, facts, output, gate)
+          sheet = record["markdown"]
+          headings = [
+              "## 1. 处置结论",
+              "## 2. 仓与库存分布",
+              "## 3. SKU 库龄与需求覆盖",
+              "## 4. 处置建议与得分明细",
+              "## 5. 执行顺序与优先项",
+              "## 6. 处置意见（模型）",
+              "## 7. 风险提示与门禁",
+              "## 8. 来源与摘要",
+          ]
+          for heading in headings:
+              assert heading in sheet, heading
+          assert record["report_id"].startswith("IA-")
+          assert len(sheet.encode("utf-8")) > 6000
+          Path("build/inventory-aging-sheet.md").write_text(sheet, encoding="utf-8")
+          print("sheet ok", len(sheet.encode("utf-8")), record["report_id"])
+          PY
+
+      - name: Verify selection
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          from inventory_aging.domain.facts import build_facts
+          from tests.fixture_model import build_output, pick_ids
+
+          case = json.loads(Path("examples/inventory-aging-case.json").read_text("utf-8"))
+          facts = build_facts(case)
+          assert facts["item_ids"] == [
+              "CL-01", "CL-02", "PD-01", "PD-02", "TR-01", "SP-01", "SP-02",
+          ], facts["item_ids"]
+          assert pick_ids(facts) == facts["blocking_ids"], pick_ids(facts)
+          output = build_output(facts)
+          assert output["findings"][0]["item_id"] == "CL-01"
+          composition = output["composition"]
+          assert composition[0]["score_text"] == "228.00 分"
+          assert composition[1]["score_text"] == "28.02 分"
+          assert composition[2]["score_text"] == "109.44 分"
+          assert composition[3]["score_text"] == "40.00 分"
+          print("selection ok", [f["item_id"] for f in output["findings"]])
+          PY
+
+      - name: Verify evidence
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          payload = json.loads(Path("build/synthetic-http-evidence.json").read_text("utf-8"))
+          assert payload["gate_passed"] is True
+          assert payload["gate_checks"] == 20
+          assert payload["gate_failed"] == []
+          assert payload["http_requests"] == 1
+          assert payload["findings"] == 5
+          assert payload["composition"] == 4
+          assert payload["report_id"].startswith("IA-")
+          assert payload["sheet_bytes"] > 6000
+          assert payload["counts"]["items"] == 7
+          assert payload["counts"]["blocking"] == 4
+          assert payload["counts"]["pending"] == 2
+          assert payload["totals"]["qty"] == 12780
+          assert abs(payload["totals"]["score"] - 405.4597) < 0.001
+          assert payload["selected_ids"] == [
+              "CL-01", "CL-02", "PD-01", "PD-02", "TR-01",
+          ]
+          assert payload["blocking_ids"] == ["CL-01", "CL-02", "PD-01", "PD-02"]
+          print("evidence ok", payload["report_id"], payload["sheet_bytes"])
+          PY
+
       - name: Upload JUnit
         if: always()
         uses: actions/upload-artifact@v4
@@ -34,3 +215,34 @@ jobs:
           name: junit-${{ matrix.python-version }}
           path: junit.xml
           if-no-files-found: warn
+
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: synthetic-evidence-${{ matrix.python-version }}
+          path: build/synthetic-http-evidence.json
+          if-no-files-found: warn
+
+      - name: Write summary
+        if: always()
+        run: |
+          {
+            echo "### inventory-aging"
+            echo "- python: ${{ matrix.python-version }}"
+            echo "- gates: 20"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Show evidence
+        run: cat build/synthetic-http-evidence.json
+
+      - name: Show sheet head
+        run: head -n 12 build/inventory-aging-sheet.md
+
+      - name: Upload sheet
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sheet-${{ matrix.python-version }}
+          path: build/inventory-aging-sheet.md
+          if-no-files-found: ignore

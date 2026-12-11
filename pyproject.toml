@@ -3,13 +3,13 @@ requires = ["hatchling>=1.25"]
 build-backend = "hatchling.build"
 
 [project]
-name = "inventory_aging"
-version = "0.1.0"
-description = "库存呆滞：库存健康度诊断"
+name = "inventory-aging"
+version = "0.2.0"
+description = "库存呆滞：结合库龄与业务约束的库存处置建议单"
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
-authors = [{ name = "Dazhao" }]
+authors = [{ name = "大钊·17382987315" }]
 dependencies = [
   "fastapi>=0.115,<1",
   "uvicorn>=0.30,<1",
@@ -40,3 +40,7 @@ select = ["E", "F", "I", "UP", "B"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["inventory_aging"]
+
+[tool.ruff.lint.per-file-ignores]
+"inventory_aging/iface/cli.py" = ["B008"]
+"tests/fixture_model.py" = ["N802"]

@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ title }} · {{ report_id }}</title>
+  <style>
+    body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+           background: #f6f7f2; color: #1d2419; }
+    main { max-width: 980px; margin: 0 auto; padding: 40px 20px 64px; }
+    .card { background: #fff; border: 1px solid #dfe4d4; border-radius: 18px;
+            padding: 28px; box-shadow: 0 12px 32px rgba(45, 60, 30, .07); }
+    h1 { margin: 8px 0 4px; font-size: 26px; }
+    .meta { color: #6b7563; font-size: 13px; }
+    .badge { display: inline-block; border-radius: 999px; padding: 4px 12px;
+             font-size: 13px; margin-right: 8px; }
+    .ok { background: #e9f6e2; color: #2f6b1c; }
+    .bad { background: #fdecec; color: #b3261e; }
+    .stats { display: flex; gap: 16px; margin: 18px 0; flex-wrap: wrap; }
+    .stat { background: #f8faf2; border-radius: 12px; padding: 10px 14px; min-width: 88px; }
+    .stat b { display: block; font-size: 20px; color: #3a5a17; }
+    pre { white-space: pre-wrap; word-break: break-word; background: #fbfcf8;
+          border: 1px solid #e9ecdf; border-radius: 12px; padding: 18px;
+          font-size: 13px; line-height: 1.7; }
+    table { border-collapse: collapse; width: 100%; font-size: 13px; }
+    th, td { border-bottom: 1px solid #e9ecdf; padding: 8px; text-align: left; }
+  </style>
+</head>
+<body>
+<main>
+  <section class="card">
+    <span class="badge {{ 'ok' if gate_passed else 'bad' }}">
+      {{ '门禁通过' if gate_passed else '门禁未通过' }}
+    </span>
+    <span class="meta">{{ status }} · v{{ version }} · {{ report_id }}</span>
+    <h1>{{ title }}</h1>
+    <div class="stats">
+      <div class="stat"><b>{{ counts.items }}</b>候选处置</div>
+      <div class="stat"><b>{{ counts.blocking }}</b>优先执行</div>
+      <div class="stat"><b>{{ counts.clear }}</b>清仓项</div>
+      <div class="stat"><b>{{ counts.pending }}</b>待确认</div>
+    </div>
+    <table>
+      <thead><tr><th>条目</th><th>SKU</th><th>仓</th><th>动作</th><th>得分</th><th>级别</th></tr></thead>
+      <tbody>
+      {% for item in items %}
+        <tr>
+          <td>{{ item.item_id }}</td>
+          <td>{{ item.sku_id }} {{ item.sku_name }}</td>
+          <td>{{ item.warehouse_id }}</td>
+          <td>{{ item.action_label }}</td>
+          <td>{{ item.score_text }}</td>
+          <td>{{ '优先执行' if item.blocking else '跟进' }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    <pre>{{ markdown }}</pre>
+  </section>
+</main>
+</body>
+</html>

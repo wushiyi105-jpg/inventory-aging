@@ -1,60 +1,73 @@
-# 库存呆滞
+# inventory-aging · 库存呆滞
 
-库存健康度诊断。本仓从「制造/供应链」场景的独立任务出发，不做通用聊天壳。
-
-## 当前阶段
-
-阶段 A：原创骨架已建立。运行时模型核心路径尚未实现，正式结果不得由规则假装完成。当前 CLI/Web 只提供输入校验、硬事实摘要与 `model_pending` 草稿壳，后续阶段 B 才补齐真实模型调用、确认保存和导出。
+把「一堆超期、超量、被冻结的 SKU」变成一张可排期的**库存处置建议单**：程序先算库龄、
+资金占用、需求覆盖与业务约束，定下每个 SKU 的处置动作（清仓 / 调拨 / 停采 / 待确认）与执行得分；
+运行时模型再做取舍，写出优先执行顺序、执行步骤与处置结论。
 
 ## 核心模型任务
 
 > 结合库龄和业务约束选择清仓调拨停采待确认处置
 
-正式产物：库存处置建议单
+模型只做取舍与表述：不改处置动作、不改得分、不改排序；动作、数量、得分与排序全部由程序先算定。
 
-模型负责语义判断、证据选择、归因、分办或生成内容；金额、比率、阈值、资格等硬条件由程序先算，模型不得改写。无模型、超时、非法输出或未知引用时保留输入和失败状态，不伪造成功。
+## 硬规则（程序侧）
 
-## 硬事实与来源
-
-周转率/库龄/ABC 分类 硬算。样例为合成数据，只用于契约测试，不代表实时数据库；正式使用须标注地区、生效日期、版本和来源。
+1. 库龄按 30 / 90 / 180 / 365 天分桶，桶位系数 × 40 分得到库龄证据得分。
+2. 剩余保质 ≤45 天、库龄 ≥365 天或库存覆盖 ≥18 个月 → 处置动作锁定**清仓**。
+3. 覆盖 >6 个月：目标仓近 3 个月需求 ≥ 富余量 40% 且调拨净收益为正 → **调拨**；否则 **停采**。
+4. 质检冻结、定制专用、已过保质 → **待确认**，由质量或业务负责人判定。
+5. 得分 ≥60，或剩余保质 ≤30 天的清仓项 → **优先执行**，不因总分低而跳过。
+6. 四类证据合计 = 候选总分：库龄 40 / 资金占用 30 / 需求覆盖 20 / 业务约束 10。
 
 ## 快速开始
 
 ```bash
-python -m venv .venv
-. .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -e ".[dev]"
-python -m inventory_aging intake --input examples/inventory-aging-case.json --out draft.json
-uvicorn inventory_aging.iface.web:app --reload
+inventory_aging intake --input examples/inventory-aging-case.json --out build/draft.json
+inventory_aging run --input examples/inventory-aging-case.json
+inventory_aging history
 ```
 
-- CLI 独立读取 JSON 输入，写出 `model_pending` 草稿，并对缺失字段返回退出码 2。
-- Web 提供 `GET /`、`POST /intake` 与 `GET /healthz`，返回同一领域草稿结构。
-- `python -m inventory_aging doctor` 检查包版本和样例可读性。
+运行时模型走 OpenAI 兼容接口，需要三个环境变量（见 `.env.example`）：
 
-## 输入样例
-
-`examples/inventory-aging-case.json` 为合成契约样例，结构包含 `case_id`、`title`、`context`、`facts`、`sources`。请勿把它当作真实业务记录。
-
-## 目录
-
-```text
-inventory_aging/
-  domain/       输入校验与草稿壳
-  iface/        Typer CLI / FastAPI Web
-  templates/    Web 首页
-examples/       合成输入
-docs/           商用标准、AI 能力边界、构建状态
-tests/          契约测试
+```bash
+export INVENTORY_AGING_MODEL_BASE_URL=https://your-endpoint/v1
+export INVENTORY_AGING_MODEL_NAME=your-model
+export INVENTORY_AGING_MODEL_API_KEY=***
 ```
 
-## 开发边界
+未配置这三个变量时 `run` 以退出码 3 失败；超时/不可达 4；非法输出或门禁未过 5。
 
-- Python 3.10+；依赖用途与运行/开发区分见 `pyproject.toml`。
-- 不在仓库内提交真实 Key；`.env.example` 仅列变量名。
-- 阶段 B 起用合成 OpenAI 兼容 HTTP 端点跑通真实模型路径，真实模型效果另行记录。
-- 商用标准全文见 `docs/PRODUCT_STANDARD.md`，能力边界见 `docs/AI_CAPABILITIES.md`。
+## 命令与接口
 
-## 作者
+CLI：`intake` / `run` / `show` / `export` / `revise` / `confirm` / `history` / `doctor`。
 
-大钊 · GitHub @wushiyi105-jpg · 17382987315
+Web：`GET /`、`POST /intake`、`POST /reports`、`GET /reports`、`GET /reports/{id}`、
+`GET /reports/{id}/page`、`GET /reports/{id}/sheet`、`POST /reports/{id}/edits`、
+`POST /reports/{id}/confirm`、`GET /sample`、`GET /healthz`。
+
+```bash
+uvicorn inventory_aging.iface.web:app --port 8123
+```
+
+## 20 项门禁
+
+分七族：结构（G1）、候选闭包（G2）、锚点（G3）、原文回溯（G4）、话术（G5）、
+动作质量与顺序（G6）、数字白名单（G7）。任何一项不过，`run` 以退出码 5 失败并保存
+`gate_failed` 记录；`revise` 改稿同样重跑 20 项，改稿后 version+1。
+
+## 样例
+
+`examples/inventory-aging-case.json` 为合成数据：5 个仓、8 个 SKU（7 个呆滞 + 1 个健康）、
+1.28 万件在库、账面 19.35 万元，其中呆滞占用 18.07 万元（93.4%）。运行结果为
+7 条候选处置（4 条优先执行：2 条清仓 + 2 条待确认；3 条跟进：1 条调拨 + 2 条停采）。
+
+## 边界
+
+- 本仓只出处置建议与执行步骤，不生成报废单、不做账务处理、不替代质量判定。
+- 合成样例仅用于验证流程，不代表真实业务记录。
+
+## 来源
+
+- 批次：`next40-20261210`，任务 `next40-32-inventory-aging-20261210`
+- 口径：`IA-POL-2026.4`（合成口径，见样例 `sources`）

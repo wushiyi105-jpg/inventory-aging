@@ -6,31 +6,43 @@
   <title>库存呆滞</title>
   <style>
     body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
-           background: #f5f7fb; color: #172033; }
-    main { max-width: 820px; margin: 0 auto; padding: 48px 20px 64px; }
-    .card { background: #fff; border: 1px solid #dbe2ef; border-radius: 18px;
-            padding: 28px; box-shadow: 0 12px 32px rgba(24, 39, 75, .06); }
-    .tag { display: inline-block; background: #eef4ff; color: #2456b6; border-radius: 999px;
+           background: #f6f7f2; color: #1d2419; }
+    main { max-width: 880px; margin: 0 auto; padding: 48px 20px 64px; }
+    .card { background: #fff; border: 1px solid #dfe4d4; border-radius: 18px;
+            padding: 28px; box-shadow: 0 12px 32px rgba(45, 60, 30, .07); }
+    .tag { display: inline-block; background: #eef5e2; color: #3e6417; border-radius: 999px;
            padding: 6px 12px; font-size: 13px; }
     h1 { margin: 16px 0 8px; font-size: 32px; }
-    p { line-height: 1.75; color: #46536a; }
-    code { background: #f2f4f8; padding: 2px 6px; border-radius: 6px; }
+    p { line-height: 1.75; color: #4a5442; }
+    code { background: #f2f4ee; padding: 2px 6px; border-radius: 6px; }
     .grid { display: grid; gap: 14px; margin-top: 24px; }
-    .item { border-top: 1px solid #e8edf5; padding-top: 14px; }
+    .item { border-top: 1px solid #e9ecdf; padding-top: 14px; }
+    .stats { display: flex; gap: 18px; margin-top: 18px; flex-wrap: wrap; }
+    .stat { background: #f8faf2; border-radius: 12px; padding: 12px 16px; min-width: 96px; }
+    .stat b { display: block; font-size: 22px; color: #3a5a17; }
   </style>
 </head>
 <body>
 <main>
   <section class="card">
-    <span class="tag">A · 原创骨架，模型路径待实现</span>
-    <h1>库存呆滞</h1>
-    <p>库存健康度诊断。</p>
+    <span class="tag">{{ stage }}</span>
+    <h1>{{ title }}</h1>
+    <p>{{ difference }}。程序先按库龄分桶、资金占用、需求覆盖与业务约束四类证据，为每个
+       呆滞 SKU 算定处置动作与执行得分；运行时模型再从候选中挑出本轮要执行的几条并写执行步骤。</p>
+    <div class="stats">
+      <div class="stat"><b>{{ summary.sheets }}</b>已存建议单</div>
+      <div class="stat"><b>{{ summary.confirmed }}</b>已确认</div>
+      <div class="stat"><b>{{ summary.blocking }}</b>优先执行项</div>
+    </div>
     <div class="grid">
-      <div class="item"><strong>核心模型任务</strong><p>结合库龄和业务约束选择清仓调拨停采待确认处置</p></div>
-      <div class="item"><strong>正式产物</strong><p>库存处置建议单</p></div>
-      <div class="item"><strong>当前接口</strong>
-        <p><code>POST /intake</code> 输入案例 JSON，返回 <code>model_pending</code> 草稿；
-        CLI 使用 <code>python -m inventory_aging intake</code>。</p></div>
+      <div class="item"><strong>核心模型任务</strong><p>{{ model_task }}</p></div>
+      <div class="item"><strong>正式产物</strong><p>{{ artifact }}</p></div>
+      <div class="item"><strong>接口</strong>
+        <p><code>POST /reports</code> 生成建议单，<code>GET /reports/&lt;id&gt;/page</code> 查看成稿；
+        <code>POST /reports/&lt;id&gt;/edits</code> 改稿并重跑门禁，<code>POST /reports/&lt;id&gt;/confirm</code>
+        确认锁定；<code>GET /sample</code> 取合成样例。</p></div>
+      <div class="item"><strong>命令行</strong>
+        <p><code>inventory_aging run --input examples/inventory-aging-case.json</code></p></div>
     </div>
   </section>
 </main>
