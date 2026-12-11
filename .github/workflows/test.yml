@@ -170,7 +170,9 @@ jobs:
           assert facts["item_ids"] == [
               "CL-01", "CL-02", "PD-01", "PD-02", "TR-01", "SP-01", "SP-02",
           ], facts["item_ids"]
-          assert pick_ids(facts) == facts["blocking_ids"], pick_ids(facts)
+          selected = pick_ids(facts)
+          assert selected[: len(facts["blocking_ids"])] == facts["blocking_ids"], selected
+          assert len(selected) == 5, selected
           output = build_output(facts)
           assert output["findings"][0]["item_id"] == "CL-01"
           composition = output["composition"]
