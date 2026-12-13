@@ -134,7 +134,11 @@ def test_cli_exposes_ten_commands_and_settings_group() -> None:
 
 
 def test_web_exposes_twenty_four_stage_c_routes() -> None:
-    routes = {(route.path, tuple(sorted(route.methods or []))) for route in web_app.routes}
+    routes = {
+        (route.path, tuple(sorted(route.methods or [])))
+        for route in web_app.routes
+        if hasattr(route, "methods")
+    }
     expected = {
         ("/", ("GET",)),
         ("/intake", ("GET",)),
