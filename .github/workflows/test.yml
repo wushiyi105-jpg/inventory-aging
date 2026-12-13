@@ -98,7 +98,7 @@ jobs:
           assert first["composition"] == second["composition"]
           owned = sum(part["amount"] for part in first["composition"])
           assert abs(owned - first["totals"]["score"]) < 0.01
-          print("determinism ok", first["anchors"]["rate_text"])
+          print("determinism ok", first["anchors"]["aged_text"])
           PY
 
       - name: Verify gates
