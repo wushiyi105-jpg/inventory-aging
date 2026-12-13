@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>报告</h1>
+<p>已生成的处置建议单，详情页保留工具轨迹、计划与成稿 SHA、20 项门禁结果。</p>
+<div class="card">
+  {% for row in rows %}
+  <p><a href="/reports/{{ row.report_id }}/page">{{ row.report_id }}</a> · {{ row.status }} · {{ row.item_count }} 项 · 优先 {{ row.blocking }}</p>
+  {% else %}
+  <p>暂无报告。</p>
+  {% endfor %}
+</div>
+{% endblock %}
+
+
+

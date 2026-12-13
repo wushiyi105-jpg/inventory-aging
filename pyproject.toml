@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "inventory-aging"
-version = "0.2.0"
+version = "0.3.0"
 description = "库存呆滞：结合库龄与业务约束的库存处置建议单"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -44,3 +44,4 @@ known-first-party = ["inventory_aging"]
 [tool.ruff.lint.per-file-ignores]
 "inventory_aging/iface/cli.py" = ["B008"]
 "tests/fixture_model.py" = ["N802"]
+

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.0 - 2026-12-13
+
+- 阶段 C：7 个只读工具、tool-or-final 计划（最多 5 步）、Agent 运行与确认逐工具重放。
+- 模型先读取 SKU/仓/调拨/条目/构成/来源 observation，再取舍执行顺序并写成处置建议单。
+- CLI 增至 10 主命令 + `settings` 4 子命令；Web 增至 24 个 `@app` 路由、8 个页面。
+- 新增 BYOK 设置、Agent 执行页、工作台、报告列表与边界页；新增 10 张截图。
+- CI 增至 26 步，新增 Agent evidence 与 artifact；新增 `docs/PAGES.md`、`docs/SELF_CHECK.md`。
+
 ## 0.2.0 - 2026-12-11
 
 - 领域层：`spec / facts / model / gate / render / store / engine` 七个模块。

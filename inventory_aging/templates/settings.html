@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>BYOK 设置</h1>
+<p>Key 只存本机 SQLite 并加密封存，接口仅返回末四位；不写入仓库，不读取真实 Key。</p>
+<div class="card">
+  <label>Base URL</label><input id="base_url" value="{{ settings.base_url }}">
+  <label>模型名</label><input id="model" value="{{ settings.model }}">
+  <label>API Key（留空表示不修改）</label><input id="api_key" type="password" placeholder="{{ settings.key_masked }}">
+  <button id="save">保存</button><button id="test">测试连接</button><button id="clear">清除 Key</button>
+  <pre id="out">来源：{{ settings.source }} · 已配置：{{ settings.has_key }}</pre>
+</div>
+<script src="/static/settings.js"></script>
+{% endblock %}
+
+

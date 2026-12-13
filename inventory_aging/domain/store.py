@@ -34,6 +34,12 @@ def _now() -> str:
     return datetime.now().astimezone().isoformat(timespec="seconds")
 
 
+def db_path() -> Path:
+    """Resolve the SQLite path from the environment or the build directory."""
+    raw = os.environ.get("INVENTORY_AGING_DB") or "build/inventory-aging.sqlite3"
+    return Path(raw)
+
+
 class PlanStore:
     def __init__(self, db_path: Path | str | None = None) -> None:
         if db_path is None:

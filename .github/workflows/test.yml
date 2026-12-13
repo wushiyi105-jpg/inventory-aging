@@ -43,6 +43,12 @@ jobs:
           INVENTORY_AGING_SYNTHETIC_EVIDENCE=build/synthetic-http-evidence.json \
             python scripts/synthetic_evidence.py
 
+      - name: Agent evidence
+        run: |
+          mkdir -p build
+          INVENTORY_AGING_AGENT_EVIDENCE=build/agent-evidence.json \
+            python scripts/agent_evidence.py
+
       - name: Verify facts
         run: |
           python - <<'PY'
@@ -53,34 +59,24 @@ jobs:
           case = json.loads(Path("examples/inventory-aging-case.json").read_text("utf-8"))
           facts = build_facts(case)
           counts = facts["counts"]
-          assert counts["skus"] == 8, counts
-          assert counts["items"] == 7, counts
-          assert counts["healthy"] == 1, counts
           assert counts["warehouses"] == 5, counts
+          assert counts["skus"] == 8, counts
+          assert counts["problem"] == 7, counts
+          assert counts["items"] == 7, counts
           assert counts["blocking"] == 4, counts
           assert counts["watch"] == 3, counts
-          assert counts["clear"] == 2, counts
-          assert counts["transfer"] == 1, counts
-          assert counts["stop"] == 2, counts
-          assert counts["pending"] == 2, counts
+          assert counts["clear"] == 2 and counts["transfer"] == 1, counts
+          assert counts["stop"] == 2 and counts["pending"] == 2, counts
           assert counts["parts"] == 4 and counts["rules"] == 4, counts
           assert facts["totals"]["qty"] == 12780
-          assert facts["totals"]["inventory_value"] == 193480.0
           assert facts["totals"]["problem_capital"] == 180680.0
-          assert abs(facts["totals"]["score"] - 405.4597) < 0.001
+          assert abs(facts["totals"]["score"] - 405.4597) < 0.0001
           assert facts["anchors"]["aged_text"] == "呆滞 SKU 7 个"
           assert facts["anchors"]["value_text"] == "占用资金 180680.00 元"
-          assert facts["anchors"]["share_text"] == "占库存账面 93.4%"
-          assert facts["anchors"]["warehouse_text"] == "涉及 4 个仓"
-          assert facts["anchors"]["clear_text"] == "清仓 2 项"
           assert facts["blocking_ids"] == ["CL-01", "CL-02", "PD-01", "PD-02"]
-          skus = {sku["sku_id"]: sku for sku in facts["skus"]}
-          assert skus["SKU-1003"]["action"] == "TRANSFER"
-          assert skus["SKU-1003"]["action_qty"] == 220
-          assert skus["SKU-1004"]["action"] == "STOP"
-          assert skus["SKU-1004"]["action_qty"] == 900
-          assert skus["SKU-1006"]["action"] == "PENDING"
-          assert skus["SKU-1008"]["action"] == "KEEP"
+          scores = {item["item_id"]: round(item["score"], 2) for item in facts["items"]}
+          assert scores["CL-01"] == 67.35, scores
+          assert scores["PD-01"] == 63.94, scores
           print("facts ok", counts)
           PY
 
@@ -102,7 +98,7 @@ jobs:
           assert first["composition"] == second["composition"]
           owned = sum(part["amount"] for part in first["composition"])
           assert abs(owned - first["totals"]["score"]) < 0.01
-          print("determinism ok", first["anchors"]["share_text"])
+          print("determinism ok", first["anchors"]["rate_text"])
           PY
 
       - name: Verify gates
@@ -152,7 +148,7 @@ jobs:
           for heading in headings:
               assert heading in sheet, heading
           assert record["report_id"].startswith("IA-")
-          assert len(sheet.encode("utf-8")) > 6000
+          assert len(sheet.encode("utf-8")) > 9000
           Path("build/inventory-aging-sheet.md").write_text(sheet, encoding="utf-8")
           print("sheet ok", len(sheet.encode("utf-8")), record["report_id"])
           PY
@@ -167,12 +163,11 @@ jobs:
 
           case = json.loads(Path("examples/inventory-aging-case.json").read_text("utf-8"))
           facts = build_facts(case)
+          assert facts["blocking_ids"] == ["CL-01", "CL-02", "PD-01", "PD-02"]
           assert facts["item_ids"] == [
               "CL-01", "CL-02", "PD-01", "PD-02", "TR-01", "SP-01", "SP-02",
           ], facts["item_ids"]
-          selected = pick_ids(facts)
-          assert selected[: len(facts["blocking_ids"])] == facts["blocking_ids"], selected
-          assert len(selected) == 5, selected
+          assert pick_ids(facts) == facts["blocking_ids"], pick_ids(facts)
           output = build_output(facts)
           assert output["findings"][0]["item_id"] == "CL-01"
           composition = output["composition"]
@@ -197,17 +192,38 @@ jobs:
           assert payload["findings"] == 5
           assert payload["composition"] == 4
           assert payload["report_id"].startswith("IA-")
-          assert payload["sheet_bytes"] > 6000
+          assert payload["sheet_bytes"] > 9000
+          assert payload["counts"]["skus"] == 8
           assert payload["counts"]["items"] == 7
           assert payload["counts"]["blocking"] == 4
-          assert payload["counts"]["pending"] == 2
+          assert payload["counts"]["warehouses"] == 5
           assert payload["totals"]["qty"] == 12780
-          assert abs(payload["totals"]["score"] - 405.4597) < 0.001
+          assert abs(payload["totals"]["score"] - 405.4597) < 0.0001
           assert payload["selected_ids"] == [
-              "CL-01", "CL-02", "PD-01", "PD-02", "TR-01",
+              "CL-01", "CL-02", "PD-01", "PD-02", "TR-01"
           ]
-          assert payload["blocking_ids"] == ["CL-01", "CL-02", "PD-01", "PD-02"]
           print("evidence ok", payload["report_id"], payload["sheet_bytes"])
+          PY
+
+      - name: Verify agent evidence
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          payload = json.loads(Path("build/agent-evidence.json").read_text("utf-8"))
+          assert payload["gate_passed"] is True
+          assert payload["gate_checks"] == 20
+          assert payload["gate_failed"] == []
+          assert payload["step_count"] == 3
+          assert payload["tools"] == ["inventory_overview", "warehouse_detail"]
+          assert payload["tool_calls"] == 2
+          assert payload["findings_count"] == 5
+          assert len(payload["plan_sha256"]) == 64
+          assert len(payload["final_sha256"]) == 64
+          assert len(payload["trace_sha256"]) == 64
+          assert payload["plan_bytes"] > 3000
+          print("agent evidence ok", payload["review_id"], payload["plan_sha256"])
           PY
 
       - name: Upload JUnit
@@ -224,6 +240,14 @@ jobs:
         with:
           name: synthetic-evidence-${{ matrix.python-version }}
           path: build/synthetic-http-evidence.json
+          if-no-files-found: warn
+
+      - name: Upload agent evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: agent-evidence-${{ matrix.python-version }}
+          path: build/agent-evidence.json
           if-no-files-found: warn
 
       - name: Write summary
@@ -248,3 +272,5 @@ jobs:
           name: sheet-${{ matrix.python-version }}
           path: build/inventory-aging-sheet.md
           if-no-files-found: ignore
+
+

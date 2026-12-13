@@ -30,8 +30,8 @@ def sample() -> dict[str, Any]:
     return json.loads(SAMPLE_PATH.read_text(encoding="utf-8"))
 
 
-def test_package_version_is_stage_b() -> None:
-    assert __version__ == "0.2.0"
+def test_package_version_is_stage_c() -> None:
+    assert __version__ == "0.3.0"
     assert spec.ARTIFACT_KIND == "库存处置建议单"
     assert spec.MODEL_TASK == "结合库龄和业务约束选择清仓调拨停采待确认处置"
 
@@ -114,3 +114,52 @@ def test_web_healthz_and_sample() -> None:
     assert client.get("/healthz").json()["status"] == "ok"
     payload = client.get("/sample").json()
     assert payload["facts"]["synthetic"] is True
+
+
+def test_cli_exposes_ten_commands_and_settings_group() -> None:
+    names = {command.callback.__name__ for command in app.registered_commands}
+    assert {
+        "intake",
+        "run",
+        "show",
+        "export",
+        "revise",
+        "confirm",
+        "history",
+        "doctor",
+        "agent_run",
+        "agent_confirm",
+    } <= names
+    assert "settings" in {group.name for group in app.registered_groups}
+
+
+def test_web_exposes_twenty_four_stage_c_routes() -> None:
+    routes = {(route.path, tuple(sorted(route.methods or []))) for route in web_app.routes}
+    expected = {
+        ("/", ("GET",)),
+        ("/intake", ("GET",)),
+        ("/intake", ("POST",)),
+        ("/reports", ("GET",)),
+        ("/reports", ("POST",)),
+        ("/reports/{report_id}", ("GET",)),
+        ("/reports/{report_id}/page", ("GET",)),
+        ("/reports/{report_id}/sheet", ("GET",)),
+        ("/reports/{report_id}/edits", ("POST",)),
+        ("/reports/{report_id}/confirm", ("POST",)),
+        ("/sample", ("GET",)),
+        ("/healthz", ("GET",)),
+        ("/workbench", ("GET",)),
+        ("/reports-page", ("GET",)),
+        ("/agent", ("GET",)),
+        ("/agent/reports", ("POST",)),
+        ("/agent/run", ("POST",)),
+        ("/agent/{report_id}/confirm", ("POST",)),
+        ("/settings", ("GET",)),
+        ("/settings/api", ("GET",)),
+        ("/settings/api", ("POST",)),
+        ("/settings/test", ("POST",)),
+        ("/settings/key", ("DELETE",)),
+        ("/about", ("GET",)),
+    }
+    assert expected <= routes
+    assert len(expected) == 24

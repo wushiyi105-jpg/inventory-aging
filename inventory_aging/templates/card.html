@@ -3,60 +3,75 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{{ title }} · {{ report_id }}</title>
-  <style>
-    body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
-           background: #f6f7f2; color: #1d2419; }
-    main { max-width: 980px; margin: 0 auto; padding: 40px 20px 64px; }
-    .card { background: #fff; border: 1px solid #dfe4d4; border-radius: 18px;
-            padding: 28px; box-shadow: 0 12px 32px rgba(45, 60, 30, .07); }
-    h1 { margin: 8px 0 4px; font-size: 26px; }
-    .meta { color: #6b7563; font-size: 13px; }
-    .badge { display: inline-block; border-radius: 999px; padding: 4px 12px;
-             font-size: 13px; margin-right: 8px; }
-    .ok { background: #e9f6e2; color: #2f6b1c; }
-    .bad { background: #fdecec; color: #b3261e; }
-    .stats { display: flex; gap: 16px; margin: 18px 0; flex-wrap: wrap; }
-    .stat { background: #f8faf2; border-radius: 12px; padding: 10px 14px; min-width: 88px; }
-    .stat b { display: block; font-size: 20px; color: #3a5a17; }
-    pre { white-space: pre-wrap; word-break: break-word; background: #fbfcf8;
-          border: 1px solid #e9ecdf; border-radius: 12px; padding: 18px;
-          font-size: 13px; line-height: 1.7; }
-    table { border-collapse: collapse; width: 100%; font-size: 13px; }
-    th, td { border-bottom: 1px solid #e9ecdf; padding: 8px; text-align: left; }
-  </style>
+  <title>{{ report_id }} · 库存处置建议单</title>
+  <link rel="stylesheet" href="/static/app.css">
 </head>
 <body>
-<main>
-  <section class="card">
-    <span class="badge {{ 'ok' if gate_passed else 'bad' }}">
-      {{ '门禁通过' if gate_passed else '门禁未通过' }}
-    </span>
-    <span class="meta">{{ status }} · v{{ version }} · {{ report_id }}</span>
-    <h1>{{ title }}</h1>
-    <div class="stats">
-      <div class="stat"><b>{{ counts.items }}</b>候选处置</div>
-      <div class="stat"><b>{{ counts.blocking }}</b>优先执行</div>
-      <div class="stat"><b>{{ counts.clear }}</b>清仓项</div>
-      <div class="stat"><b>{{ counts.pending }}</b>待确认</div>
-    </div>
-    <table>
-      <thead><tr><th>条目</th><th>SKU</th><th>仓</th><th>动作</th><th>得分</th><th>级别</th></tr></thead>
-      <tbody>
-      {% for item in items %}
-        <tr>
-          <td>{{ item.item_id }}</td>
-          <td>{{ item.sku_id }} {{ item.sku_name }}</td>
-          <td>{{ item.warehouse_id }}</td>
-          <td>{{ item.action_label }}</td>
-          <td>{{ item.score_text }}</td>
-          <td>{{ '优先执行' if item.blocking else '跟进' }}</td>
-        </tr>
+<main class="page">
+  <div class="head">
+    <span class="tag">{{ report_id }} · v{{ version }} · {{ status }}</span>
+    <span class="tag">{{ '20 项门禁通过' if gate_passed else '门禁未通过' }}</span>
+    <span class="tag">仓库 {{ counts["warehouses"] }} 个 · SKU {{ counts["skus"] }} 个 · 呆滞 {{ counts["problem"] }} 条 · 处置 {{ counts["items"] }} 条 · 优先 {{ counts["blocking"] }} 条</span>
+  </div>
+  <h1>库存处置建议单</h1>
+  <p>{{ verdict }}</p>
+
+  <table>
+    <thead>
+      <tr><th>仓库</th><th>容量占用</th><th>SKU 数</th><th>在库件数</th><th>占用资金</th><th>呆滞条数</th></tr>
+    </thead>
+    <tbody>
+      {% for warehouse in warehouses %}
+      <tr>
+        <td>{{ warehouse.warehouse_id }} {{ warehouse.name }}</td>
+        <td>{{ '%.0f'|format(warehouse.capacity_used * 100) }}%</td>
+        <td>{{ warehouse.sku_count }}</td>
+        <td>{{ warehouse.on_hand }}</td>
+        <td>{{ '%.2f'|format(warehouse.capital) }}</td>
+        <td>{{ warehouse.problem }}</td>
+      </tr>
       {% endfor %}
-      </tbody>
+    </tbody>
+  </table>
+
+  <table>
+    <thead>
+      <tr><th>条目</th><th>SKU</th><th>仓库</th><th>处置动作</th><th>数量</th><th>得分</th><th>优先</th></tr>
+    </thead>
+    <tbody>
+      {% for item in items %}
+      <tr>
+        <td>{{ item.item_id }}</td>
+        <td>{{ item.sku_id }}</td>
+        <td>{{ item.warehouse_id }}</td>
+        <td>{{ item.action_label }}</td>
+        <td>{{ item.action_qty }}</td>
+        <td>{{ item.score_text }}</td>
+        <td>{{ '是' if item.blocking else '否' }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  {% if marks and marks.agent_plan %}
+  <div class="card">
+    <strong>Agent 工具轨迹</strong>
+    <p class="explain">{{ marks.agent_plan.explain }}</p>
+    <p><code>plan_sha256={{ marks.plan_sha256 }}</code> · <code>final_sha256={{ marks.final_sha256 }}</code></p>
+    <table>
+      <tr><th>步</th><th>动作</th><th>工具/参数</th><th>观察 SHA</th></tr>
+      {% for step in marks.agent_plan.trace %}
+      <tr><td>{{ step.step }}</td><td>{{ step.action }}</td>
+      <td>{{ step.tool or 'final' }} {{ step.args }}</td>
+      <td>{{ step.observation_sha256[:16] if step.observation_sha256 else '—' }}</td></tr>
+      {% endfor %}
     </table>
-    <pre>{{ markdown }}</pre>
-  </section>
+  </div>
+  {% endif %}
+
+  <pre>{{ markdown }}</pre>
 </main>
 </body>
 </html>
+
+

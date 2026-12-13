@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>工作台</h1>
+<p>先读样例与事实层，再让运行时模型调用只读工具，最后按确定性门禁生成库存处置建议单。</p>
+<div class="grid">
+  <div class="card"><div class="kpi">{{ summary.sheets }}</div><p>处置建议单总数</p></div>
+  <div class="card"><div class="kpi">{{ summary.blocking }}</div><p>优先处置动作项</p></div>
+  <div class="card"><div class="kpi">{{ summary.avg_items }}</div><p>平均候选</p></div>
+</div>
+<div class="card">
+  <strong>本批口径</strong>
+  <p>5 家仓库、12 条处置动作候选、四维失分构成。资质 30 / 交付 30 / 质量 25 / 价格 15，必备资质缺失一票否决。</p>
+  <a href="/intake">录入仓库案例</a> · <a href="/agent">运行 Agent</a> · <a href="/reports-page">查看报告</a>
+</div>
+{% endblock %}
+
+

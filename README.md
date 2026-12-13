@@ -38,13 +38,19 @@ export INVENTORY_AGING_MODEL_API_KEY=***
 
 未配置这三个变量时 `run` 以退出码 3 失败；超时/不可达 4；非法输出或门禁未过 5。
 
+## 阶段 C 增量
+
+在阶段 B 之上补齐运行时 Agent 只读取证、可回放计划、独立领取与返回、8 页 UI 与 BYOK：
+
+- 7 个只读工具：`inventory_overview`、`sku_detail`、`warehouse_detail`、`transfer_detail`、`item_detail`、`composition_detail`、`source_lookup`；observation 带 SHA-256。
+- tool-or-final 最多 5 步，成稿前至少两个不同工具；计划、轨迹与终稿均可回放，确认时逐工具重放 observation 与 SHA 再跑门禁。
+- CLI 10 主命令 + `settings` 4 子命令；Web 24 个 `@app` 路由与 8 个页面；BYOK 设置落 SQLite，接口只回 Key 末四位。
+
 ## 命令与接口
 
-CLI：`intake` / `run` / `show` / `export` / `revise` / `confirm` / `history` / `doctor`。
+CLI：`intake` / `run` / `show` / `export` / `revise` / `confirm` / `history` / `doctor` / `agent-run` / `agent-confirm`，另有 `settings show/save/test/clear`。
 
-Web：`GET /`、`POST /intake`、`POST /reports`、`GET /reports`、`GET /reports/{id}`、
-`GET /reports/{id}/page`、`GET /reports/{id}/sheet`、`POST /reports/{id}/edits`、
-`POST /reports/{id}/confirm`、`GET /sample`、`GET /healthz`。
+Web：8 页（`/`、`/workbench`、`/intake`、`/reports-page`、`/agent`、`/settings`、`/about`、`/reports/{id}/page`）与 24 个 `@app` 路由 + `/static`；页面清单见 `docs/PAGES.md`。
 
 ```bash
 uvicorn inventory_aging.iface.web:app --port 8123

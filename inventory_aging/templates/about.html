@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>边界与可靠性</h1>
+<p>{{ difference }}</p>
+<div class="card"><p>确定性门禁共 {{ gate_checks }} 项；模型只做取舍与解释，不替代事实层四维评分、等级与一票否决判定。</p></div>
+<div class="card">
+  <p>无配置、超时、非 2xx、非法 JSON、未知工具、参数错误、final 早于首个成功工具，均显式失败。</p>
+  <p>确认阶段逐工具重放观察内容与 SHA，再重跑门禁；任一不一致即判篡改。</p>
+  <p>不承诺处置结果，不替企业决定报废或追责，不触碰真实 ERP、合同与仓储系统。</p>
+</div>
+{% endblock %}
+
+

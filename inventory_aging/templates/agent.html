@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>Agent 执行</h1>
+<p>模型只能调用只读工具；终稿前至少读取两个不同工具，最多 5 步，全部门禁通过才落库。</p>
+<div class="card">
+  <label for="case">案件 JSON</label>
+  <textarea id="case" rows="14"></textarea>
+  <button id="run">运行 Agent</button>
+  <pre id="out">等待运行。</pre>
+</div>
+<script src="/static/agent.js"></script>
+{% endblock %}
+
+

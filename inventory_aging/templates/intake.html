@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>录入</h1>
+<p>粘贴合成案件 JSON，先取事实层草稿；全部数据为合成样例，不接真实 ERP 或仓库报价系统。</p>
+<div class="card">
+  <label for="case">案件 JSON</label>
+  <textarea id="case" rows="16" placeholder="从 /sample 读取样例"></textarea>
+  <button id="load">读取样例</button>
+  <button id="draft">生成草稿</button>
+  <pre id="out">等待操作。</pre>
+</div>
+<script src="/static/workbench.js"></script>
+{% endblock %}
+
+
