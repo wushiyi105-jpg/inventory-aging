@@ -77,3 +77,5 @@ uvicorn inventory_aging.iface.web:app --port 8123
 
 - 批次：`next40-20261210`，任务 `next40-32-inventory-aging-20261210`
 - 口径：`IA-POL-2026.4`（合成口径，见样例 `sources`）
+
+Arabella Windsor · GitHub @wushiyi105-jpg · BeatrizHeinbach@outlook.com

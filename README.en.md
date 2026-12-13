@@ -61,3 +61,5 @@ The bundled sample is synthetic: 5 warehouses, 8 SKUs (7 ageing + 1 healthy), 12
 - The plan recommends disposal actions and execution steps; it does not issue scrap orders, post
   accounting entries, or replace quality judgement.
 - Synthetic data is for pipeline validation only and does not represent real records.
+
+Arabella Windsor · GitHub @wushiyi105-jpg · BeatrizHeinbach@outlook.com
