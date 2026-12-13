@@ -26,7 +26,7 @@
 - 合成证据：`IA-F3112FFC400C`，20/20 门禁、1 次 HTTP；5 仓 / 8 SKU（呆滞 7）/ 12780 件 / 账面 193480.00 元 / 呆滞占用 180680.00 元 / 93.4%；候选 7 条、优先 4 条；清仓 2、调拨 1、停采 2、待确认 2；总分 405.4597；成稿 10361B，`final_sha256=9ef5c7d4…`。
 - Agent 证据：3 步、2 个不同工具、20 门禁；`plan_sha256=ea94f482…`、`final_sha256=88ed9e29…`、`trace_sha256=7970072d…`。
 - 页面冒烟：8 页与 `/static/app.css` 全 200；Edge headless 实拍 10 张（8 桌面 1440×1000 + 2 移动 390×844）。
-- 测试：新增 7 个 Agent/UI/BYOK 用例与 2 个契约用例；总用例数以远端同 SHA CI JUnit 为准。
+- 测试：新增 7 个 Agent/UI/BYOK 用例与 2 个契约用例；总用例 68 例（Python 3.10 / 3.12 各 68 tests、0 failures、0 errors，同 SHA CI JUnit）。
 - 按批次约束未在本机运行项目 pytest/E2E。
 
 ## 3. 评分明细
