@@ -163,6 +163,7 @@ def _digests(
     *,
     input_sha: str,
     output: dict[str, Any],
+    draft: dict[str, Any],
     original_output: dict[str, Any],
     model_output: dict[str, Any],
     facts: dict[str, Any],
@@ -182,13 +183,13 @@ def _digests(
             "stage": stage,
             "edited": edited,
             "edit_log": edit_log,
+            "draft": draft,
             "output": output,
             "original_output": original_output,
             "model_output": model_output,
             "facts": facts,
             "gate": gate,
             "plan": plan,
-            "model_meta": model_meta,
         }
     )
     return {
@@ -281,6 +282,7 @@ def assemble(
     digests = _digests(
         input_sha=input_sha,
         output=output,
+        draft=draft,
         original_output=original_output,
         model_output=model_output,
         facts=facts,
@@ -569,6 +571,7 @@ def _validate_stored(row: dict[str, Any]) -> None:
     expected_digests = _digests(
         input_sha=input_sha,
         output=payload,
+        draft=draft,
         original_output=original_output,
         model_output=model_output,
         facts=facts,
