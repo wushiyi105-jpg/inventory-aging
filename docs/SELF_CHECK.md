@@ -42,7 +42,7 @@
 ## 4. 已知边界与风险
 
 - 桩模型为确定性输出，未接真实模型或真实 ERP/仓储数据；合成证据不代表真实库存处置效果。
-- 跨 Python 3.10/3.12 的本地桩端口不同，`model_meta.base_url` 不同；`final_sha256` 不含该运行元信息，内容摘要按同版本可复现，`model_meta_sha256` 单独记录。
+- 跨 Python 3.10/3.12 的浮点求和末位可能不同，且本地桩端口不同；`final_sha256` 按同版本内容复现，跨版本不强制相同；`model_meta_sha256` 单独记录运行配置。
 - 已确认版本的 Markdown 保留生成时状态（`model_validated` 或 `edited`），确认状态在 JSON 与摘要中；重渲染比较使用 `render_status`。
 - 署名沿用仓库既有「Arabella Windsor」，未擅自改动作者元数据；用户长期偏好“统一署名 shiyi”与仓库现状不一致。
 - 指定整改通过不等于整仓通过；Codex 复验前不声明通过。
