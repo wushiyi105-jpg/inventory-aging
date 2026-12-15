@@ -156,6 +156,19 @@ def test_web_and_cli_confirm_share_full_verifier(config, case, client, tmp_path,
     assert result.exit_code == 4
 
 
+def test_web_and_cli_agent_confirm_share_full_verifier(case, client, tmp_path, monkeypatch):
+    record, store = _agent_record(case, tmp_path)
+    db = tmp_path / "agent.sqlite3"
+    monkeypatch.setenv("INVENTORY_AGING_DB", str(db))
+    row = store.get(record["report_id"])
+    row["markdown"] = row["markdown"] + " 篡改"
+    store.save(row)
+    response = client.post(f"/agent/{record['report_id']}/confirm")
+    assert response.status_code == 409
+    result = runner.invoke(cli_app, ["agent-confirm", "-r", record["report_id"]])
+    assert result.exit_code == 4
+
+
 def test_edit_log_is_replayed(case, tmp_path):
     record, store = _agent_record(case, tmp_path)
     edited = apply_edits(
@@ -188,6 +201,16 @@ def test_agent_plan_rejects_missing_final(case, tmp_path):
     store.save(row)
     with pytest.raises(TamperError):
         confirm_report(record["report_id"], store)
+
+
+def test_agent_confirm_is_idempotent(case, tmp_path):
+    record, store = _agent_record(case, tmp_path)
+    first = confirm_report(record["report_id"], store)
+    second = confirm_report(record["report_id"], store)
+    assert first["status"] == "confirmed"
+    assert second["status"] == "confirmed"
+    assert second["digests"] == first["digests"]
+    assert second["plan"] == first["plan"]
 
 
 def test_confirm_rejects_tampered_case_json(config, case, tmp_path):
