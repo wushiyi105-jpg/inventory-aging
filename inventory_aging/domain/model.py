@@ -73,12 +73,26 @@ class ModelConfig:
         return cls(base_url=base_url, api_key=api_key, model=model, timeout=timeout)
 
 
+def resolve_config() -> ModelConfig:
+    """Resolve the effective per-field configuration on every call."""
+    from inventory_aging.domain.ai_settings import effective_config
+
+    return effective_config()
+
+
 class HttpTransport:
     """Single-shot JSON POST to an OpenAI-compatible chat endpoint."""
 
     def __init__(self, config: ModelConfig) -> None:
         self.config = config
         self.requests_made = 0
+
+    def _headers(self) -> dict[str, str]:
+        headers = {"Content-Type": "application/json"}
+        api_key = self.config.api_key.strip()
+        if api_key:
+            headers["Authorization"] = f"Bearer {api_key}"
+        return headers
 
     def post(self, messages: list[dict[str, str]]) -> dict[str, Any]:
         payload = json.dumps(
@@ -88,10 +102,7 @@ class HttpTransport:
         request = urllib.request.Request(
             self.config.base_url.rstrip("/") + "/chat/completions",
             data=payload,
-            headers={
-                "Content-Type": "application/json",
-                "Authorization": f"Bearer {self.config.api_key}",
-            },
+            headers=self._headers(),
             method="POST",
         )
         self.requests_made += 1
@@ -244,8 +255,8 @@ def generate(config: ModelConfig, facts: dict[str, Any]) -> tuple[dict[str, Any]
 
 
 def probe_model() -> dict[str, Any]:
-    """Send one minimal request to verify the runtime model configuration."""
-    config = ModelConfig.from_env()
+    """Send one minimal request to verify the effective runtime configuration."""
+    config = resolve_config()
     transport = HttpTransport(config)
     envelope = transport.post(
         [{"role": "user", "content": '只回复 {"status":"ok"}，不要输出其他文字。'}]

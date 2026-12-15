@@ -30,7 +30,7 @@ app = typer.Typer(help="库存呆滞：库存处置建议单")
 console = Console()
 
 INPUT_HELP = "案例 JSON 路径"
-DB_HELP = "SQLite 路径，默认 build/defect-attribution.sqlite3"
+DB_HELP = "SQLite 路径，默认 build/inventory-aging.sqlite3"
 REPORT_HELP = "报告编号，例如 IA-XXXX"
 
 
@@ -141,6 +141,9 @@ def revise(
         raise typer.Exit(7) from None
     except ConfirmedVersionError as exc:
         console.print(f"[red]已确认版本不可修改：{exc}[/red]")
+        raise typer.Exit(4) from exc
+    except TamperError as exc:
+        console.print(f"[red]摘要校验失败：{exc}[/red]")
         raise typer.Exit(4) from exc
     except EditsRejected as exc:
         console.print(f"[red]补丁未通过门禁：{exc}[/red]")

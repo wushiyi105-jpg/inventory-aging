@@ -36,6 +36,40 @@ jobs:
 
       - name: Test
         run: pytest -q --junitxml=junit.xml
+        env:
+          INVENTORY_AGING_TEST_EVIDENCE: build/test-evidence
+
+      - name: Verify test evidence
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          root = Path("build/test-evidence")
+          manifest = json.loads((root / "manifest.json").read_text("utf-8"))
+          assert len(manifest["files"]) == 19, len(manifest["files"])
+          for item in manifest["files"]:
+              path = root / item["path"]
+              assert path.exists(), path
+              data = path.read_bytes()
+              assert len(data) == item["bytes"], item["path"]
+          verification = json.loads((root / "manifest-verification.json").read_text("utf-8"))
+          assert verification["all_ok"] is True, verification
+          assert verification["mismatches"] == []
+          tamper = json.loads((root / "tamper.json").read_text("utf-8"))
+          assert tamper["detected"] is True and tamper["mismatches"] == 1
+          live = json.loads((root / "live-byok.json").read_text("utf-8"))
+          assert all(live.values()), live
+          print("test evidence ok", len(manifest["files"]), tamper["file"])
+          PY
+
+      - name: Upload test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-evidence-${{ matrix.python-version }}
+          path: build/test-evidence
+          if-no-files-found: warn
 
       - name: Synthetic evidence
         run: |

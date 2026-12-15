@@ -31,7 +31,7 @@ def sample() -> dict[str, Any]:
 
 
 def test_package_version_is_stage_c() -> None:
-    assert __version__ == "0.3.0"
+    assert __version__ == "0.3.1"
     assert spec.ARTIFACT_KIND == "库存处置建议单"
     assert spec.MODEL_TASK == "结合库龄和业务约束选择清仓调拨停采待确认处置"
 

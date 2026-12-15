@@ -56,7 +56,8 @@ def test_evidence_file_records_run(
     assert payload["counts"]["items"] == 7
     assert payload["blocking_ids"] == ["CL-01", "CL-02", "PD-01", "PD-02"]
     assert payload["report_id"] == record["report_id"]
-    assert payload["digests"]["final_sha256"] == record["proof"]
+    assert payload["digests"]["markdown_sha256"] == record["proof"]
+    assert payload["digests"]["final_sha256"] == record["digests"]["final_sha256"]
     assert payload["sheet_bytes"] == len(record["markdown"].encode("utf-8"))
 
 

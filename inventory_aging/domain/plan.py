@@ -1,7 +1,8 @@
-"""Model-driven tool-or-final planning for defect-attribution."""
+"""Model-driven tool-or-final planning for inventory aging."""
 
 from __future__ import annotations
 
+import hashlib
 import json
 from collections.abc import Callable
 from typing import Any
@@ -26,6 +27,11 @@ class PlanStepLimitError(PlanError):
     """The planner exceeded the allowed number of decisions."""
 
 
+def _digest(value: Any) -> str:
+    payload = json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
 def _step_record(
     index: int,
     action: str,
@@ -43,6 +49,7 @@ def _step_record(
         "args": payload.get("args", {}),
         "reason": payload.get("reason", ""),
         "ok": ok,
+        "output": payload.get("output") if action == "final" else None,
         "observation": observation,
         "observation_sha256": observation_sha256,
         "error": error,
@@ -159,6 +166,126 @@ def replay_tools(
             raise PlanError(f"tool observation content mismatch at step {item.get('step')}")
 
 
+def _trace_keys() -> set[str]:
+    return {
+        "step",
+        "action",
+        "tool",
+        "args",
+        "reason",
+        "ok",
+        "output",
+        "observation",
+        "observation_sha256",
+        "error",
+    }
+
+
+def validate_plan(
+    facts: dict[str, Any],
+    source_refs: list[dict[str, Any]],
+    plan: Any,
+    original_output: dict[str, Any],
+    model_output: dict[str, Any],
+) -> None:
+    """Validate the whole trace and bind its unique final step to the model draft."""
+    if not isinstance(plan, dict):
+        raise PlanError("agent plan must be an object")
+    expected_plan_keys = {
+        "tool_version",
+        "step_limit",
+        "trace",
+        "summary",
+        "explain",
+        "http_requests",
+    }
+    if set(plan) != expected_plan_keys:
+        raise PlanError("agent plan keys must be exactly " + str(sorted(expected_plan_keys)))
+    if plan["tool_version"] != TOOL_VERSION:
+        raise PlanError("agent plan tool_version mismatch")
+    if plan["step_limit"] != TOOL_STEP_LIMIT:
+        raise PlanError("agent plan step_limit mismatch")
+    if not isinstance(plan["http_requests"], int) or plan["http_requests"] < 0:
+        raise PlanError("agent plan http_requests must be a non-negative integer")
+    trace = plan["trace"]
+    if not isinstance(trace, list) or not 1 <= len(trace) <= TOOL_STEP_LIMIT:
+        raise PlanError("agent plan trace must be a non-empty bounded array")
+    final_count = 0
+    successful_tools: list[str] = []
+    registry = ToolRegistry(facts, source_refs)
+    for expected_step, item in enumerate(trace, start=1):
+        if not isinstance(item, dict) or set(item) != _trace_keys():
+            raise PlanError(f"trace step {expected_step} keys are invalid")
+        if item["step"] != expected_step:
+            raise PlanError("trace steps must be consecutive from 1")
+        action = item["action"]
+        if action not in {"tool", "final"}:
+            raise PlanError(f"trace step {expected_step} has invalid action")
+        if not isinstance(item["reason"], str) or not item["reason"].strip():
+            raise PlanError(f"trace step {expected_step} reason is empty")
+        if action == "tool":
+            if item["tool"] is None or not isinstance(item["args"], dict):
+                raise PlanError(f"trace step {expected_step} tool payload is invalid")
+            if item["output"] is not None:
+                raise PlanError(f"tool step {expected_step} must not carry output")
+            if item["ok"]:
+                try:
+                    result = registry.call(item["tool"], item["args"])
+                except ToolError as exc:
+                    raise PlanError(
+                        f"successful tool step {expected_step} no longer replays: {exc}"
+                    ) from exc
+                if result["observation"] != item["observation"]:
+                    raise PlanError(f"tool observation content mismatch at step {expected_step}")
+                if result["observation_sha256"] != item["observation_sha256"]:
+                    raise PlanError(f"tool observation digest mismatch at step {expected_step}")
+                if not item["observation_sha256"]:
+                    raise PlanError(f"tool step {expected_step} lacks observation digest")
+                successful_tools.append(item["tool"])
+            else:
+                if item["observation"] is not None or item["observation_sha256"]:
+                    raise PlanError(f"failed tool step {expected_step} carries observation")
+                if not item["error"] or ":" not in item["error"]:
+                    raise PlanError(f"failed tool step {expected_step} lacks typed error")
+                try:
+                    registry.call(item["tool"], item["args"])
+                except ToolError as exc:
+                    expected_error = f"{type(exc).__name__}: {exc}"
+                    if item["error"] != expected_error:
+                        raise PlanError(
+                            f"failed tool step {expected_step} error mismatch"
+                        ) from exc
+                else:
+                    raise PlanError(f"failed tool step {expected_step} unexpectedly succeeds")
+            continue
+        final_count += 1
+        if expected_step != len(trace):
+            raise PlanError("final step must be the unique last step")
+        if not item["ok"]:
+            raise PlanError("final step must be successful")
+        if item["tool"] is not None or item["args"]:
+            raise PlanError("final step must not carry tool arguments")
+        if item["observation"] is not None or item["observation_sha256"]:
+            raise PlanError("final step must not carry tool observation")
+        if item["error"]:
+            raise PlanError("successful final step must not carry error")
+        if item["output"] != original_output:
+            raise PlanError("final output is not the original model draft")
+        if item["output"] != model_output:
+            raise PlanError("final output is not the stored model output")
+    if final_count != 1:
+        raise PlanError("agent plan must contain exactly one final step")
+    if len(set(successful_tools)) < 2:
+        raise PlanError("agent plan must contain two distinct successful tools")
+    expected_summary = plan_summary(trace)
+    if plan["summary"] != expected_summary:
+        raise PlanError("agent plan summary does not match the trace")
+    if plan["explain"] != explain_trace(trace):
+        raise PlanError("agent plan explain does not match the trace")
+    if _digest(original_output) != _digest(model_output):
+        raise PlanError("original and stored model outputs differ")
+
+
 def plan_summary(trace: list[dict[str, Any]]) -> dict[str, Any]:
     tools = [item["tool"] for item in trace if item.get("action") == "tool" and item.get("ok")]
     return {
@@ -197,6 +324,5 @@ __all__ = [
     "replay_tools",
     "run_agent_plan",
     "validate_output",
+    "validate_plan",
 ]
-
-

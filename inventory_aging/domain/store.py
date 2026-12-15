@@ -1,4 +1,4 @@
-"""SQLite store for inventory disposal plans."""
+"""SQLite store for inventory disposal plans and their complete provenance."""
 from __future__ import annotations
 
 import json
@@ -25,9 +25,36 @@ CREATE TABLE IF NOT EXISTS inventory_sheets (
     markdown TEXT NOT NULL,
     proof TEXT NOT NULL,
     edits TEXT NOT NULL,
-    updated_at TEXT NOT NULL
+    updated_at TEXT NOT NULL,
+    case_json TEXT NOT NULL DEFAULT '{}',
+    draft TEXT NOT NULL DEFAULT '{}',
+    original_output TEXT NOT NULL DEFAULT '{}',
+    model_output TEXT NOT NULL DEFAULT '{}',
+    gate TEXT NOT NULL DEFAULT '{}',
+    plan TEXT NOT NULL DEFAULT 'null',
+    digests TEXT NOT NULL DEFAULT '{}',
+    stage TEXT NOT NULL DEFAULT 'base',
+    render_status TEXT NOT NULL DEFAULT '',
+    edited INTEGER NOT NULL DEFAULT 0,
+    edit_log TEXT NOT NULL DEFAULT '[]',
+    model_meta TEXT NOT NULL DEFAULT '{}'
 )
 """
+
+_EXTRA_COLUMNS = {
+    "case_json": "TEXT NOT NULL DEFAULT '{}'",
+    "draft": "TEXT NOT NULL DEFAULT '{}'",
+    "original_output": "TEXT NOT NULL DEFAULT '{}'",
+    "model_output": "TEXT NOT NULL DEFAULT '{}'",
+    "gate": "TEXT NOT NULL DEFAULT '{}'",
+    "plan": "TEXT NOT NULL DEFAULT 'null'",
+    "digests": "TEXT NOT NULL DEFAULT '{}'",
+    "stage": "TEXT NOT NULL DEFAULT 'base'",
+    "render_status": "TEXT NOT NULL DEFAULT ''",
+    "edited": "INTEGER NOT NULL DEFAULT 0",
+    "edit_log": "TEXT NOT NULL DEFAULT '[]'",
+    "model_meta": "TEXT NOT NULL DEFAULT '{}'",
+}
 
 
 def _now() -> str:
@@ -41,29 +68,42 @@ def db_path() -> Path:
 
 
 class PlanStore:
-    def __init__(self, db_path: Path | str | None = None) -> None:
-        if db_path is None:
-            db_path = (
-                os.environ.get("INVENTORY_AGING_DB") or "build/inventory-aging.sqlite3"
-            )
-        self.path = Path(db_path)
+    def __init__(self, path: Path | str | None = None) -> None:
+        self.path = Path(path) if path is not None else db_path()
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self._conn = sqlite3.connect(self.path)
         self._conn.row_factory = sqlite3.Row
         self._conn.execute(SCHEMA)
+        self._migrate()
         self._conn.commit()
 
-    def close(self) -> None:
-        self._conn.close()
+    def _migrate(self) -> None:
+        columns = {
+            row["name"]
+            for row in self._conn.execute("PRAGMA table_info(inventory_sheets)").fetchall()
+        }
+        for name, definition in _EXTRA_COLUMNS.items():
+            if name not in columns:
+                self._conn.execute(
+                    f"ALTER TABLE inventory_sheets ADD COLUMN {name} {definition}"
+                )
 
     def save(self, record: dict[str, Any]) -> None:
         self._conn.execute(
             """
             INSERT INTO inventory_sheets (report_id, case_id, title, sources, input_sha256,
                                           version, status, item_count, blocking, payload, facts,
-                                          marks, markdown, proof, edits, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                          marks, markdown, proof, edits, updated_at,
+                                          case_json, draft, original_output, model_output, gate,
+                                          plan, digests, stage, render_status, edited, edit_log,
+                                          model_meta)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+                    ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(report_id) DO UPDATE SET
+                case_id=excluded.case_id,
+                title=excluded.title,
+                sources=excluded.sources,
+                input_sha256=excluded.input_sha256,
                 version=excluded.version,
                 status=excluded.status,
                 item_count=excluded.item_count,
@@ -74,7 +114,19 @@ class PlanStore:
                 markdown=excluded.markdown,
                 proof=excluded.proof,
                 edits=excluded.edits,
-                updated_at=excluded.updated_at
+                updated_at=excluded.updated_at,
+                case_json=excluded.case_json,
+                draft=excluded.draft,
+                original_output=excluded.original_output,
+                model_output=excluded.model_output,
+                gate=excluded.gate,
+                plan=excluded.plan,
+                digests=excluded.digests,
+                stage=excluded.stage,
+                render_status=excluded.render_status,
+                edited=excluded.edited,
+                edit_log=excluded.edit_log,
+                model_meta=excluded.model_meta
             """,
             (
                 record["report_id"],
@@ -91,8 +143,20 @@ class PlanStore:
                 json.dumps(record.get("marks", {}), ensure_ascii=False),
                 record["markdown"],
                 record["proof"],
-                json.dumps(record.get("edits", []), ensure_ascii=False),
+                json.dumps(record.get("edits", record.get("edit_log", [])), ensure_ascii=False),
                 _now(),
+                json.dumps(record.get("case", {}), ensure_ascii=False),
+                json.dumps(record.get("draft", {}), ensure_ascii=False),
+                json.dumps(record.get("original_output", {}), ensure_ascii=False),
+                json.dumps(record.get("model_output", {}), ensure_ascii=False),
+                json.dumps(record.get("gate", {}), ensure_ascii=False),
+                json.dumps(record.get("plan"), ensure_ascii=False),
+                json.dumps(record.get("digests", {}), ensure_ascii=False),
+                record.get("stage", "base"),
+                record.get("render_status", ""),
+                1 if record.get("edited") else 0,
+                json.dumps(record.get("edit_log", []), ensure_ascii=False),
+                json.dumps(record.get("model_meta", {}), ensure_ascii=False),
             ),
         )
         self._conn.commit()
@@ -121,6 +185,10 @@ class PlanStore:
             "blocking": int(row["blocking"] or 0),
         }
 
+    def close(self) -> None:
+        """Close the SQLite connection (notably useful on Windows tests)."""
+        self._conn.close()
+
     @staticmethod
     def _row(row: sqlite3.Row) -> dict[str, Any]:
         return {
@@ -140,7 +208,19 @@ class PlanStore:
             "proof": row["proof"],
             "edits": json.loads(row["edits"]),
             "updated_at": row["updated_at"],
+            "case": json.loads(row["case_json"]),
+            "draft": json.loads(row["draft"]),
+            "original_output": json.loads(row["original_output"]),
+            "model_output": json.loads(row["model_output"]),
+            "gate": json.loads(row["gate"]),
+            "plan": json.loads(row["plan"]),
+            "digests": json.loads(row["digests"]),
+            "stage": row["stage"],
+            "render_status": row["render_status"],
+            "edited": bool(row["edited"]),
+            "edit_log": json.loads(row["edit_log"]),
+            "model_meta": json.loads(row["model_meta"]),
         }
 
 
-__all__ = ["PlanStore"]
+__all__ = ["PlanStore", "db_path"]

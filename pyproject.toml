@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "inventory-aging"
-version = "0.3.0"
+version = "0.3.1"
 description = "库存呆滞：结合库龄与业务约束的库存处置建议单"
 readme = "README.md"
 requires-python = ">=3.10"
